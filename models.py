@@ -1,235 +1,226 @@
-from enum import unique
 from database import db
 from datetime import datetime
-from sqlalchemy import create_engine, Column, Integer, Time
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
-Base = declarative_base()
 
 # ================= WORKER MODELS ===============================
-class Worker(db.Model):
-    __tablename__ = "worker"
-    id = db.Column(db.Integer, primary_key=True)
-    google_id = db.Column(db.String(200), nullable=True)
+class Worker(db.Document):
+    meta = {'collection': 'worker'}
+    
+    # Internal ID is generated automatically in MongoDB (as _id / id), 
+    # but we map our fields directly.
+    google_id = db.StringField(max_length=200, null=True)
 
     # signup fields
-    name = db.Column(db.String(80), nullable=False)
-    password = db.Column(db.String(128), nullable=False)
-    phone_no = db.Column(db.String(20), unique=True)
+    name = db.StringField(max_length=80, required=True)
+    password = db.StringField(max_length=128, required=True)
+    phone_no = db.StringField(max_length=20)
 
-    # post-signup profile fields (✅ MUST be nullable)
-    email = db.Column(db.String(128), unique=True, nullable=False)
-    gender = db.Column(db.String(15), nullable=True)
-    dob = db.Column(db.Date, nullable=True)
-    address = db.Column(db.String(256), nullable=True)
-    languages = db.Column(db.String(100), nullable=True)
+    # post-signup profile fields
+    email = db.StringField(max_length=128, unique=True, required=True)
+    gender = db.StringField(max_length=15, null=True)
+    dob = db.DateTimeField(null=True)
+    address = db.StringField(max_length=256, null=True)
+    languages = db.StringField(max_length=100, null=True)
 
-    is_password_set = db.Column(db.Boolean, default=True)
+    is_password_set = db.BooleanField(default=True)
 
     # KYC documents
-    profile_photo = db.Column(db.String(200), nullable=True)
-    aadhar_card = db.Column(db.String(200), nullable=True)
-    pan_card = db.Column(db.String(200), nullable=True)
-    resume = db.Column(db.String(200), nullable=True)
+    profile_photo = db.StringField(max_length=200, null=True)
+    aadhar_card = db.StringField(max_length=200, null=True)
+    pan_card = db.StringField(max_length=200, null=True)
+    resume = db.StringField(max_length=200, null=True)
 
-    kyc_status = db.Column(db.String(20), default="pending")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    kyc_status = db.StringField(max_length=20, default="pending")
+    created_at = db.DateTimeField(default=datetime.utcnow)
+
+    @property
+    def worker_id(self):
+        return str(self.id)
 
 
-class WorkExperience(db.Model):
-    __tablename__ = "work_experience"
+class WorkExperience(db.Document):
+    meta = {'collection': 'work_experience'}
 
-    id = db.Column(db.Integer, primary_key=True)
+    worker_id = db.ReferenceField(Worker, required=True, reverse_delete_rule=db.CASCADE)
 
-    worker_id = db.Column(
-        db.Integer,
-        db.ForeignKey("worker.id"),
-        nullable=False
-    )
+    job_title = db.StringField(max_length=100, required=True)
+    company_name = db.StringField(max_length=120, required=True)
+    location = db.StringField(max_length=100)
+    start_date = db.DateTimeField()
+    end_date = db.DateTimeField(null=True)  # NULL = Present
+    description = db.StringField(null=True)
 
-    job_title = db.Column(db.String(100), nullable=False)
-    company_name = db.Column(db.String(120), nullable=False)
-    location = db.Column(db.String(100))
-    start_date = db.Column(db.Date)
-    end_date = db.Column(db.Date, nullable=True)  # NULL = Present
-    description = db.Column(db.Text,nullable=True)
 
-    worker = db.relationship("Worker", backref="experiences")
+class Certification(db.Document):
+    meta = {'collection': 'certification'}
 
-class Certification(db.Model):
-    __tablename__ = "certification"
+    worker_id = db.ReferenceField(Worker, required=True, reverse_delete_rule=db.CASCADE)
 
-    id = db.Column(db.Integer, primary_key=True)
+    title = db.StringField(max_length=120, required=True)
+    issuer = db.StringField(max_length=120)
+    valid_till = db.DateTimeField(null=True)
+    certificate_file = db.StringField(max_length=200)  # PDF/Image path
 
-    worker_id = db.Column(
-        db.Integer,
-        db.ForeignKey("worker.id"),
-        nullable=False
-    )
 
-    title = db.Column(db.String(120), nullable=False)
-    issuer = db.Column(db.String(120))
-    valid_till = db.Column(db.Date, nullable=True)
-    certificate_file = db.Column(db.String(200))  # PDF/Image path
+class Education(db.Document):
+    meta = {'collection': 'education'}
 
-    worker = db.relationship("Worker", backref="certifications")
+    worker_id = db.ReferenceField(Worker, required=True, reverse_delete_rule=db.CASCADE)
 
-class Education(db.Model):
-    __tablename__ = "education"
-
-    id = db.Column(db.Integer, primary_key=True)
-
-    worker_id = db.Column(
-        db.Integer,
-        db.ForeignKey("worker.id"),
-        nullable=False
-    )
-
-    degree = db.Column(db.String(120), nullable=False)   # e.g. SSC, HSC, Diploma
-    institution = db.Column(db.String(200), nullable=False)
-    board_university = db.Column(db.String(120), nullable=True)
-    year_of_passing = db.Column(db.Integer, nullable=True)
-    grade = db.Column(db.String(50), nullable=True)
-
-    worker = db.relationship("Worker", backref="educations")
+    degree = db.StringField(max_length=120, required=True)   # e.g. SSC, HSC, Diploma
+    institution = db.StringField(max_length=200, required=True)
+    board_university = db.StringField(max_length=120, null=True)
+    year_of_passing = db.IntField(null=True)
+    grade = db.StringField(max_length=50, null=True)
 
 
 
 # ================= COMPANY MODELS ===============================
-class Company(db.Model):
-    __tablename__ = "company"
-
-    id = db.Column(db.Integer, primary_key=True)
+class Company(db.Document):
+    meta = {'collection': 'company'}
 
     # ---------- AUTH / BASIC ----------
-    company_name = db.Column(db.String(150), nullable=False)
-    email = db.Column(db.String(120), unique=True, nullable=False)
-    password = db.Column(db.String(128), nullable=False)
-    google_id = db.Column(db.String(255), nullable=True)
-    is_password_set = db.Column(db.Boolean, default=True)
-
+    company_name = db.StringField(max_length=150, required=True)
+    email = db.StringField(max_length=120, unique=True, required=True)
+    password = db.StringField(max_length=128, required=True)
+    google_id = db.StringField(max_length=255, null=True)
+    is_password_set = db.BooleanField(default=True)
 
     # ---------- PROFILE HEADER ----------
-    company_category = db.Column(db.String(120),nullable=True)     # Manufacturing & Production
-    company_size = db.Column(db.String(50), nullable=True)          # 150–200 employees
-    company_city = db.Column(db.String(120), nullable=True)         # Mumbai
+    company_category = db.StringField(max_length=120, null=True)     # Manufacturing & Production
+    company_size = db.StringField(max_length=50, null=True)          # 150–200 employees
+    company_city = db.StringField(max_length=120, null=True)         # Mumbai
 
     # ---------- COMPANY INFORMATION ----------   
-    founded_year = db.Column(db.Integer, nullable=True)              # 2010
-    gst_number = db.Column(db.String(20), nullable=True)
-    phone = db.Column(db.String(20),nullable=True)
-    website = db.Column(db.String(150),nullable=True)
-    address = db.Column(db.String(255),nullable=True)
+    founded_year = db.IntField(null=True)              # 2010
+    gst_number = db.StringField(max_length=20, null=True)
+    phone = db.StringField(max_length=20, null=True)
+    website = db.StringField(max_length=150, null=True)
+    address = db.StringField(max_length=255, null=True)
 
-    contact_person = db.Column(db.String(120),nullable=True)
-    contact_designation = db.Column(db.String(80),nullable=True)
+    contact_person = db.StringField(max_length=120, null=True)
+    contact_designation = db.StringField(max_length=80, null=True)
     
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.DateTimeField(default=datetime.utcnow)
+
+    @property
+    def company_id(self):
+        return str(self.id)
 
 
 # ================= JOB POST MODEL ===============================
-class JobPost(db.Model):
-    __tablename__ = "job_post"
+class JobPost(db.Document):
+    meta = {'collection': 'job_post'}
 
-    job_id = db.Column(db.Integer, primary_key=True)
-
-    company_id = db.Column(
-        db.Integer,
-        db.ForeignKey("company.id"),
-        nullable=False
-    )
+    company_id = db.ReferenceField(Company, required=True, reverse_delete_rule=db.CASCADE)
     
-    job_title = db.Column(db.String(120), nullable=False)#
-    job_type = db.Column(db.String(120), nullable=False)#
-    city = db.Column(db.String(120), nullable=False)#
-    specific_location = db.Column(db.String(128), nullable=False)#
-    shift = db.Column(db.String(50), nullable=False)#
-    job_start_time = db.Column(Time, nullable=False) #
-    job_end_time = db.Column(Time, nullable=False) #
-    job_opening_no = db.Column(db.Integer , nullable=False)      # Day / Night / General / Part Time
-    salary = db.Column(db.String(50), nullable=False)#
-    description = db.Column(db.Text, nullable=False) #
-    job_contact = db.Column(db.String(28), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    status = db.Column(db.String(20), default="Active")
+    job_title = db.StringField(max_length=120, required=True)
+    job_type = db.StringField(max_length=120, required=True)
+    city = db.StringField(max_length=120, required=True)
+    specific_location = db.StringField(max_length=128, required=True)
+    shift = db.StringField(max_length=50, required=True)
+    job_start_time = db.StringField(required=True) # Changed from Time to String for easier MongoDB storage
+    job_end_time = db.StringField(required=True) 
+    job_opening_no = db.IntField(required=True)      
+    salary = db.StringField(max_length=50, required=True)
+    description = db.StringField(required=True) 
+    job_contact = db.StringField(max_length=28, required=True)
+    created_at = db.DateTimeField(default=datetime.utcnow)
+    status = db.StringField(max_length=20, default="Active")
 
-    company = db.relationship("Company", backref="jobs")
+    @property
+    def job_id(self):
+        return str(self.id)
+
+    @property
+    def company(self):
+        return self.company_id
 
 
-class Application(db.Model):
-    application_id = db.Column(db.Integer, primary_key=True)
-    job_id = db.Column(db.Integer, db.ForeignKey('job_post.job_id'), nullable=False)
-    applicant_name = db.Column(db.String(80), nullable=False)
-    applicant_email = db.Column(db.String(120), nullable=True)
-    applicant_phone = db.Column(db.String(20), nullable=False)
-    applicant_age = db.Column(db.Integer, nullable=False)
-    applicant_gender = db.Column(db.String(20), nullable=False)
-    applicant_skill = db.Column(db.String(120), nullable=False)
-    applicant_location = db.Column(db.String(120), nullable=False)
-    applicant_status = db.Column(db.String(20), nullable=False, default="pending")
-    application_date = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    worker_id = db.Column(db.Integer, db.ForeignKey("worker.id"), nullable=False)
+class Application(db.Document):
+    meta = {'collection': 'application'}
 
-    aadhar_card = db.Column(db.String(200), nullable=True)
-    pan_card = db.Column(db.String(200), nullable=True)
-    resume = db.Column(db.String(200), nullable=True)
+    job_id = db.ReferenceField(JobPost, required=True, reverse_delete_rule=db.CASCADE)
+    worker_id = db.ReferenceField(Worker, required=True, reverse_delete_rule=db.CASCADE)
 
-  # Link to user who applied
+    applicant_name = db.StringField(max_length=80, required=True)
+    applicant_email = db.StringField(max_length=120, null=True)
+    applicant_phone = db.StringField(max_length=20, required=True)
+    applicant_age = db.IntField(required=True)
+    applicant_gender = db.StringField(max_length=20, required=True)
+    applicant_skill = db.StringField(max_length=120, required=True)
+    applicant_location = db.StringField(max_length=120, required=True)
+    applicant_status = db.StringField(max_length=20, required=True, default="pending")
+    application_date = db.DateTimeField(required=True, default=datetime.utcnow)
 
-    # Relationship to JobPOST
-    job = db.relationship('JobPost', backref='applications')
+    aadhar_card = db.StringField(max_length=200, null=True)
+    pan_card = db.StringField(max_length=200, null=True)
+    resume = db.StringField(max_length=200, null=True)
 
-    def __repr__(self):
-        return f"<Application {self.applicant_name} for Job {self.job_id}>"
+    @property
+    def application_id(self):
+        return str(self.id)
 
-class sellitem(db.Model):
-    __tablename__ = 'sell_item'
+    @property
+    def job(self):
+        return self.job_id
+
+    @property
+    def worker(self):
+        return self.worker_id
+
+
+class sellitem(db.Document):
+    meta = {'collection': 'sell_item'}
     
-    company_id = db.Column(db.Integer, db.ForeignKey("company.id"))
+    company_id = db.ReferenceField(Company, reverse_delete_rule=db.CASCADE)
 
-    sell_id = db.Column(db.Integer, primary_key=True)
-    sell_name = db.Column(db.String(80), nullable=False) #
-    sell_price = db.Column(db.Float, nullable=False)
-    sell_quantity = db.Column(db.Integer, nullable=False)
-    sell_description = db.Column(db.Text, nullable=False)                      #
-    sell_image = db.Column(db.Text, nullable=True)  # Made optional for now
-    sell_category = db.Column(db.String(80), nullable=True)  # Category field     #
+    sell_name = db.StringField(max_length=80, required=True) 
+    sell_price = db.FloatField(required=True)
+    sell_quantity = db.IntField(required=True)
+    sell_description = db.StringField(required=True)                      
+    sell_image = db.StringField(null=True)  # Made optional for now
+    sell_category = db.StringField(max_length=80, null=True)  # Category field     
 
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    company = db.relationship("Company", backref="sell_items")
-    def __repr__(self):
-        return f"<sellitem {self.sell_name} - ₹{self.sell_price}>"
+    created_at = db.DateTimeField(required=True, default=datetime.utcnow)
 
-from sqlalchemy.orm import foreign
-class TradeRequest(db.Model):
-    __tablename__ = "trade_request"
+    @property
+    def sell_id(self):
+        return str(self.id)
 
-    id = db.Column(db.Integer, primary_key=True)
+    @property
+    def company(self):
+        return self.company_id
 
-    sell_id = db.Column(
-        db.Integer,
-        db.ForeignKey("sell_item.sell_id"),
-        nullable=False
-    )
 
-    buyer_id = db.Column(db.Integer, nullable=False)
-    buyer_type = db.Column(db.String(20), nullable=False)  
+class TradeRequest(db.Document):
+    meta = {'collection': 'trade_request'}
+
+    sell_id = db.ReferenceField(sellitem, required=True, reverse_delete_rule=db.CASCADE)
+
+    buyer_id = db.StringField(required=True) # Changed from IntField to handle MongoDB ids which are string-like ObjectIds
+    buyer_type = db.StringField(max_length=20, required=True)  
     # "worker" or "company"
 
-    quantity = db.Column(db.Integer, nullable=False)
-    expected_price = db.Column(db.Float, nullable=True)
-    message = db.Column(db.Text, nullable=True)
+    quantity = db.IntField(required=True)
+    expected_price = db.FloatField(null=True)
+    message = db.StringField(null=True)
 
-    status = db.Column(db.String(20), default="pending")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    status = db.StringField(max_length=20, default="pending")
+    created_at = db.DateTimeField(default=datetime.utcnow)
 
-    sell = db.relationship("sellitem", backref="trade_requests")
+    @property
+    def sell(self):
+        return self.sell_id
+    
+    @property
+    def trade_id(self):
+        return str(self.id)
     
     @property
     def buyer_name(self):
         if self.buyer_type == "worker":
-            worker = Worker.query.get(self.buyer_id)
+            worker = Worker.objects(id=self.buyer_id).first()
             return worker.name if worker else "Unknown Worker"
         else:
-            company = Company.query.get(self.buyer_id)
+            company = Company.objects(id=self.buyer_id).first()
             return company.company_name if company else "Unknown Company"

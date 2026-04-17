@@ -910,65 +910,170 @@ footer {
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.55);
+    background: rgba(15, 23, 42, 0.6); /* Slightly darker/more modern overlay */
+    backdrop-filter: blur(8px); /* Modern blur effect */
     display: none;
-    align-items: center;
+    align-items: flex-start; /* Better for tall modals */
     justify-content: center;
     z-index: 2000;
+    padding: 40px 20px;
+    overflow-y: auto; /* Allow overlay to scroll if modal is tall */
+    animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .modal-card {
     background: #fff;
-    width: 420px;
-    border-radius: 12px;
-    padding: 22px;
-    font-family: Inter, sans-serif;
+    width: 100%;
+    max-width: 500px; /* Slightly wider */
+    border-radius: 20px; /* More rounded */
+    padding: 32px;
+    position: relative;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    transform: translateY(20px);
+    transition: transform 0.3s ease-out;
+}
+
+.modal-overlay.active {
+    display: flex;
+}
+
+.modal-card.large {
+    max-width: 650px;
 }
 
 .modal-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    margin-bottom: 24px;
+    border-bottom: 1.5px solid var(--border-color);
+    padding-bottom: 16px;
 }
 
 .modal-header h2 {
-    font-size: 18px;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--dark-blue);
+    margin: 0;
 }
 
 .close-btn {
-    font-size: 24px;
-    background: none;
+    font-size: 28px;
+    color: var(--text-muted);
+    background: var(--light-bg);
     border: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    transition: all 0.2s;
+}
+
+.close-btn:hover {
+    background: #fee2e2;
+    color: var(--danger);
+    transform: rotate(90deg);
 }
 
 .form-group {
-    margin-top: 14px;
+    margin-bottom: 20px;
 }
 
 .form-group label {
-    font-size: 14px;
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 8px;
+}
+
+/* FIX: Specific styling for normal inputs only */
+.form-group input:not([type="checkbox"]):not([type="radio"]),
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 2px solid var(--border-color);
+    background-color: #fcfcfc;
+    font-size: 1rem;
+    transition: all 0.2s border-color;
+    outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    border-color: var(--primary-blue);
+    background-color: #fff;
+    box-shadow: 0 0 0 4px rgba(10, 67, 139, 0.1);
+}
+
+/* FIX: Checkbox specific styling */
+.checkbox-inline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--light-bg);
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-color);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.checkbox-inline:hover {
+    background: #fff;
+    border-color: var(--primary-blue);
+}
+
+.checkbox-inline input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    margin: 0;
+}
+
+.checkbox-inline label {
+    margin-bottom: 0;
+    cursor: pointer;
     font-weight: 600;
 }
 
-.form-group input {
-    width: 100%;
-    padding: 10px;
-    margin-top: 6px;
-    border-radius: 8px;
-    border: 1px solid #ccc;
-}
-
 .modal-footer {
-    margin-top: 20px;
+    padding-top: 24px;
+    margin-top: 24px;
+    border-top: 1.5px solid var(--border-color);
     text-align: right;
 }
 
 .btn-save {
-    background: #0a66c2;
+    background: linear-gradient(135deg, var(--primary-blue), #1e40af);
     color: white;
-    padding: 10px 18px;
-    border-radius: 8px;
+    padding: 12px 28px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 1rem;
     border: none;
     cursor: pointer;
+    box-shadow: 0 4px 12px rgba(10, 67, 139, 0.2);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-save:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(10, 67, 139, 0.3);
+    box-shadow: 0 6px 20px rgba(10, 67, 139, 0.4);
+}
+
+.btn-save:active {
+    transform: translateY(0);
 }

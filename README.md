@@ -56,15 +56,34 @@ A dedicated industrial hiring system connecting employers and skilled profession
 ## 🛠️ Tech Stack
 
 ### Frontend
-- HTML5
-- CSS3
-- JavaScript
+- **Structure**: HTML5
+- **Styling**: Premium Custom CSS (modern design system, glassmorphism)
+- **Icons**: FontAwesome 6+
 
 ### Backend
-- Python (Flask)
+- **Framework**: Python (Flask)
+- **Auth**: Custom Session-based & OAuth (Google)
 
 ### Database
-- SQL database with ORM models
+- **Type**: NoSQL (MongoDB)
+- **ORM/ODM**: MongoEngine
+
+---
+
+## ✨ Key Features & UX
+
+### 💎 Premium Design System
+IndusTech features a state-of-the-art visual identity, including:
+- **Glassmorphism**: Sophisticated backdrop blurs and soft translucency.
+- **Responsive Modals**: Highly detailed forms for profile and job management with vertical-scroll handling for all screens.
+- **Dynamic Interactions**: Smooth transitions, hover micro-animations, and intuitive feedback loops.
+
+### 🔍 Advanced Search & Filtering
+- **B2B Trade**: Filter by quantity, price sorting, and date.
+- **Job Portal**: Deep filtering by city, job category, shift type, and salary range.
+
+### 🔐 Intelligent Auth States
+- The platform dynamically adapts its Call-to-Action (CTA) sections based on user authentication, hiding registration banners for already logged-in users to maintain a clean interface.
 
 ---
 
@@ -73,15 +92,15 @@ A dedicated industrial hiring system connecting employers and skilled profession
 ```bash
 IndusTech---An-Industrial-Ecosystem
 │
-├── static/            # CSS, JS, images
-├── templates/         # HTML pages (industry, jobs, trade, auth)
+├── static/            # Premium CSS, JS components, asset uploads
+├── templates/         # Jinja2 HTML templates (Profile, Jobs, B2B, Auth)
 │
-├── app.py             # Flask application
-├── config.py          # Configuration
-├── database.py        # DB connection
-├── models.py          # Users, Industry, Jobs, Trade models
-├── Flask.txt          # Dependencies
-└── .gitignore
+├── app.py             # Main Flask application logic & routes
+├── config.py          # App configuration
+├── database.py        # MongoDB initialization
+├── models.py          # ODM models (Worker, Company, JobPost, SellItem)
+├── requirements.txt   # Project dependencies
+└── README.md
 ```
 
 ---
@@ -105,29 +124,28 @@ IndusTech---An-Industrial-Ecosystem
 
 3. **Install dependencies**
    ```bash
-   pip install -r Flask.txt
+   pip install -r requirements.txt
    ```
 
-4. **Run the application**
+4. **Database Configuration**
+   Ensure you have a MongoDB instance running and update the URI in `config.py` if necessary.
+
+5. **Run the application**
    ```bash
    python app.py
    ```
 
-5. **Access the platform**
-   Open your browser and navigate to:
+6. **Access the platform**
    [http://127.0.0.1:5000](http://127.0.0.1:5000)
 
 ---
 
+## 🔮 Future Roadmap
 
-## 🔮 Future Enhancements
-
-- [ ] AI-based supplier & job recommendations
-- [ ] Smart product matching
-- [ ] Resume & quotation system
-- [ ] Industrial messaging & negotiation
-- [ ] Analytics dashboard
-- [ ] Cloud deployment
+- [ ] AI-based supplier & job recommendations using industrial behavioral data.
+- [ ] Real-time industrial messaging & negotiation system.
+- [ ] Smart quotation and automatic resume generation.
+- [ ] Company analytics dashboard for post engagement.
 
 ---
 

@@ -23,8 +23,7 @@
   
     <nav class="nav-links">
       <a href="{{ url_for('home') }}"> <i class="fa-solid fa-house"></i> Home</a>
-      <a href="{{url_for('industrymap') }}">  <i class="fa-solid fa-location-dot"></i> Industrial Map</a>
-      <a href="{{url_for('jobportal')}}"> <i class="fa-solid fa-briefcase"></i> Job Portal</a>
+            <a href="{{url_for('jobportal')}}"> <i class="fa-solid fa-briefcase"></i> Job Portal</a>
       <a href="{{url_for('trade') }}"> <i class="fa-solid fa-box"></i> B2B Trade</a>
     </nav>
   
@@ -176,7 +175,7 @@
                     <h3><i class="fas fa-briefcase"></i> Active Job Postings</h3>
                     <div class="trade-history">
                     <div class="jobs-list">
-                        {% for job in company.jobs %}
+                        {% for job in jobs %}
                         <div class="job-item">
                       
                           <div class="job-header">
@@ -206,8 +205,8 @@
                                 '{{ job.city }}',
                                 '{{ job.specific_location }}',
                                 '{{ job.shift }}',
-                                '{{ job.job_start_time.strftime('%H:%M') }}',
-                                '{{ job.job_end_time.strftime('%H:%M') }}',
+                                '{{ job.job_start_time }}',
+                                '{{ job.job_end_time }}',
                                 '{{ job.salary }}',
                                 '{{ job.job_opening_no }}',
                                 '{{ job.job_contact }}',
@@ -389,8 +388,7 @@
                 <h4>Quick Links</h4>
                 <a href="home.html">Home</a>
                 <a href="job-portal.html">Find Jobs</a>
-                <a href="industry-map.html">Industry Map</a>
-                <a href="b2btrade.html">B2B Trade</a>
+                                <a href="b2btrade.html">B2B Trade</a>
             </div>
             <div class="footer-section">
                 <h4>Support</h4>

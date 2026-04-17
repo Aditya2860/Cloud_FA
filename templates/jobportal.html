@@ -22,8 +22,7 @@
   
     <nav class="nav-links">
       <a href="{{ url_for('home') }}" > <i class="fa-solid fa-house"></i> Home</a>
-      <a href="{{url_for('industrymap') }}">  <i class="fa-solid fa-location-dot"></i> Industrial Map</a>
-      <a href="{{url_for('jobportal') }}" class="active"> <i class="fa-solid fa-briefcase"></i> Job Portal</a>
+            <a href="{{url_for('jobportal') }}" class="active"> <i class="fa-solid fa-briefcase"></i> Job Portal</a>
       <a href="{{ url_for('trade')}}"> <i class="fa-solid fa-box"></i> B2B Trade</a>
     </nav>
   
@@ -150,8 +149,8 @@
       <div class="job-meta">
         <span><i class="fa-solid fa-location-dot"></i> {{ job.city | capitalize}}</span>
         <span><i class="fa-regular fa-clock"></i>
-          {{ job.job_start_time.strftime("%I:%M %p") }} –
-          {{ job.job_end_time.strftime("%I:%M %p") }}
+          {{ job.job_start_time | format_time }} –
+          {{ job.job_end_time | format_time }}
         </span>
         <span><i class="fa-solid fa-users"></i>
           {{ job.job_opening_no }} Positions
@@ -187,6 +186,7 @@
 </section>
 
 <!-- CTA -->
+{% if not session.get('user_type') %}
 <section class="cta">
   <h2>Looking to Hire Workers?</h2>
   <p>Post jobs and connect with thousands of verified workers near your location.</p>
@@ -195,6 +195,7 @@
     <a href='{{ url_for('login') }}' class="cta-btn secondary">Company Login</a>
   </div>  
 </section>
+{% endif %}
 
 <!-- FOOTER -->
 <footer>
@@ -207,8 +208,7 @@
           <h4>Quick Links</h4>
           <a href="home.html">Home</a>
           <a href="job-portal.html">Find Jobs</a>
-          <a href="industry-map.html">Industry Map</a>
-          <a href="b2btrade.html">B2B Trade</a>
+                    <a href="b2btrade.html">B2B Trade</a>
       </div>
       <div class="footer-section">
           <h4>Support</h4>

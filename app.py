@@ -24,6 +24,16 @@ app = Flask(__name__)
 app.config.from_object(config)
 db.init_app(app)
 
+@app.template_filter('format_time')
+def format_time(time_str):
+    if not time_str or ":" not in str(time_str):
+        return time_str
+    try:
+        from datetime import datetime
+        return datetime.strptime(str(time_str), "%H:%M").strftime("%I:%M %p")
+    except:
+        return time_str
+
 from models import Worker, TradeRequest , WorkExperience, Certification, Education ,Company, JobPost, sellitem, Application  # import AFTER db.init_app
 
 oauth = OAuth(app)
@@ -64,7 +74,7 @@ def google_callback():
     temp_password = secrets.token_urlsafe(16)
 
     if role == "company":
-        user = Company.query.filter_by(email=email).first()
+        user = Company.objects(email=email).first()
         if not user:
             user = Company(
                 company_name=name,
@@ -73,20 +83,21 @@ def google_callback():
                 password=temp_password,
                 is_password_set=False
             )
-            db.session.add(user)
-            db.session.commit()
+            user.save()
+            pass # db.session.commit()
 
         session.clear()
-        session["company_id"] = user.id
+        session["company_id"] = str(user.id)
         session["user_type"] = "company"
 
+        user.save()
         if not user.is_password_set:
             return redirect(url_for("set_company_password"))
 
         return redirect(url_for("companyprofile"))
 
     # -------- WORKER --------
-    user = Worker.query.filter_by(email=email).first()
+    user = Worker.objects(email=email).first()
     if not user:
         user = Worker(
             name=name,
@@ -95,11 +106,12 @@ def google_callback():
             password=temp_password,
             is_password_set=False
         )
-        db.session.add(user)
-        db.session.commit()
+        user.save()
+        pass # db.session.commit()
 
+    user.save()
     session.clear()
-    session["worker_id"] = user.id
+    session["worker_id"] = str(user.id)
     session["user_type"] = "worker"
 
     if not user.is_password_set:
@@ -112,10 +124,10 @@ def set_password():
     if request.method == "POST":
         pwd = request.form["password"]
         
-        user = Worker.query.get(session["worker_id"])
+        user = Worker.objects(id=session["worker_id"]).first()
         user.password = pwd
         user.is_password_set = True
-        db.session.commit()
+        user.save()
         return redirect(url_for("workerprofile"))
     return render_template("set_password.html")
 
@@ -126,10 +138,10 @@ def set_company_password():
 
     if request.method == "POST":
         pwd = request.form["password"]
-        company = Company.query.get(session["company_id"])
+        company = Company.objects(id=session["company_id"]).first()
         company.password = pwd
         company.is_password_set = True
-        db.session.commit()
+        company.save()
         return redirect(url_for("companyprofile"))
 
     return render_template("set_password.html")  # same UI can be reused
@@ -137,16 +149,9 @@ def set_company_password():
 @app.route("/")
 def home():
 
-    jobs = JobPost.query.order_by(
-        JobPost.created_at.desc()
-    ).limit(6).all()
+    jobs = JobPost.objects.order_by("-created_at").limit(6).all()
     
     return render_template("home.html", jobs=jobs)
-
-@app.route("/industry-map")
-def industrymap():
-    search_query = request.args.get("search", "")
-    return render_template("industrymap.html", search_query=search_query)
 
 @app.route('/product_view')
 def productview():
@@ -162,31 +167,26 @@ def jobportal():
     salary = request.args.get("salary", type=int)
     openings = request.args.get("openings", type=int)
 
-    query = JobPost.query.filter_by(status="Active")
+    query = JobPost.objects(status="Active")
 
     if category:
-        query = query.filter(JobPost.job_title.ilike(f"%{category}%"))
+        query = query.filter(job_title__icontains=category)
 
     if city:
-        query = query.filter(JobPost.city.ilike(f"%{city}%"))
+        query = query.filter(city__icontains=city)
 
     if shift:
-        query = query.filter(JobPost.shift == shift)
+        query = query.filter(shift=shift)
 
     if salary:
-        query = query.filter(
-            JobPost.salary.cast(db.Integer) >= salary
-        )
+        query = query.filter(salary__gte=str(salary))
 
     if openings:
-        query = query.filter(JobPost.job_opening_no >= openings)
+        query = query.filter(job_opening_no__gte=openings)
 
-    pagination = query.order_by(
-        JobPost.created_at.desc()
-    ).paginate(
+    pagination = query.order_by("-created_at").paginate(
         page=page,
-        per_page=per_page,
-        error_out=False
+        per_page=per_page
     )
 
     return render_template(
@@ -196,13 +196,13 @@ def jobportal():
     )
 
 
-@app.route("/trade/<int:sell_id>")
+@app.route("/trade/<sell_id>")
 def tradevisit(sell_id):
-    sell = sellitem.query.get_or_404(sell_id)
+    sell = sellitem.objects.get_or_404(id=sell_id)
 
     worker = None
     if session.get("user_type") == "worker":
-        worker = Worker.query.get(session.get("worker_id"))
+        worker = Worker.objects(id=session.get("worker_id")).first()
 
     images = []
     if sell.sell_image:
@@ -223,13 +223,13 @@ def tradevisit(sell_id):
         images=images
     )
 
-@app.route("/job/<int:job_id>")
+@app.route("/job/<job_id>")
 def jobvisit(job_id):
-    job = JobPost.query.get_or_404(job_id)
+    job = JobPost.objects.get_or_404(id=job_id)
 
     worker = None
     if session.get("user_type") == "worker":
-        worker = Worker.query.get(session.get("worker_id"))
+        worker = Worker.objects(id=session.get("worker_id")).first()
      
     worker_age = None
     if worker and worker.dob:
@@ -250,7 +250,7 @@ def jobvisit(job_id):
 from sqlalchemy.exc import SQLAlchemyError
 from flask import abort
 
-@app.route("/application/<int:application_id>/status", methods=["POST"])
+@app.route("/application/<application_id>/status", methods=["POST"])
 def update_application_status(application_id):
 
     # 🔐 Only company allowed
@@ -259,7 +259,7 @@ def update_application_status(application_id):
 
     new_status = request.form.get("status")  # Accepted / Rejected
 
-    application = Application.query.get_or_404(application_id)
+    application = Application.objects.get_or_404(id=application_id)
     job = application.job
 
     # 🔐 Ownership check
@@ -294,33 +294,33 @@ def update_application_status(application_id):
             flash("Invalid action", "danger")
             return redirect(request.referrer)
 
-        db.session.commit()
+        application.save()
+        job.save()
         flash("Application updated successfully.", "success")
 
     except SQLAlchemyError:
-        db.session.rollback()
+        pass # db.session.rollback()
         flash("Database error. Try again.", "danger")
 
     return redirect(request.referrer)
 
-@app.route("/company/application/<int:application_id>/delete", methods=["POST"])
+@app.route("/company/application/<application_id>/delete", methods=["POST"])
 def delete_company_application(application_id):
     if session.get("user_type") != "company":
         return redirect(url_for("login"))
 
-    application = Application.query.get_or_404(application_id)
+    application = Application.objects.get_or_404(id=application_id)
 
     # security check
     if application.job.company_id != session.get("company_id"):
         abort(403)
 
-    db.session.delete(application)
-    db.session.commit()
+    application.delete()
 
     flash("Application removed successfully", "success")
     return redirect(request.referrer)
 
-@app.route("/company/trade/<int:sell_id>/applications")
+@app.route("/company/trade/<sell_id>/applications")
 def view_trade_applications(sell_id):
 
     if session.get("user_type") != "company":
@@ -328,16 +328,14 @@ def view_trade_applications(sell_id):
 
     company_id = session.get("company_id")
 
-    item = sellitem.query.filter_by(
-        sell_id=sell_id,
+    item = sellitem.objects(
+        id=sell_id,
         company_id=company_id
     ).first_or_404()
 
-    applications = TradeRequest.query.filter_by(
+    applications = TradeRequest.objects(
         sell_id=sell_id
-    ).order_by(
-        TradeRequest.created_at.desc()
-    ).all()
+    ).order_by("-created_at").all()
 
     return render_template(
         "trade_application.html",
@@ -346,20 +344,20 @@ def view_trade_applications(sell_id):
     )
 
 
-@app.route("/company/job/<int:job_id>/applications")
+@app.route("/company/job/<job_id>/applications")
 def view_job_applications(job_id):
     if session.get("user_type") != "company":
         return redirect(url_for("login"))
 
     company_id = session.get("company_id")
 
-    job = JobPost.query.filter_by(
-        job_id=job_id,
+    job = JobPost.objects(
+        id=job_id,
         company_id=company_id
     ).first_or_404()
 
-    applications = Application.query.filter_by(job_id=job_id)\
-                                    .order_by(Application.application_date.desc())\
+    applications = Application.objects(job_id=job_id)\
+                                    .order_by("-application_date")\
                                     .all()
 
     return render_template(
@@ -368,24 +366,32 @@ def view_job_applications(job_id):
         applications=applications
     )
 
-@app.route("/worker/<int:worker_id>")
+@app.route("/worker/<worker_id>")
 def workerprofile_public(worker_id):
     # Only company can view worker public profile
     if session.get("user_type") != "company":
         return redirect(url_for("login"))
 
-    worker = Worker.query.get_or_404(worker_id)
+    worker = Worker.objects.get_or_404(id=worker_id)
+    
+    # MongoEngine has no automatic backrefs — fetch explicitly
+    experiences = WorkExperience.objects(worker_id=worker).order_by("-start_date")
+    educations = Education.objects(worker_id=worker).order_by("-year_of_passing")
+    certifications = Certification.objects(worker_id=worker)
 
     return render_template(
-        "workerpublic.html",   # the template I gave you earlier
-        worker=worker
+        "workerpublic.html",
+        worker=worker,
+        experiences=experiences,
+        educations=educations,
+        certifications=certifications
     )
 
 
-@app.route("/company/<int:company_id>")
+@app.route("/company/<company_id>")
 def companyprofile_public(company_id):
-    company = Company.query.get_or_404(company_id)
-    jobs = JobPost.query.filter_by(
+    company = Company.objects.get_or_404(id=company_id)
+    jobs = JobPost.objects(
         company_id=company.id,
         status="Active"
     ).all()
@@ -407,32 +413,31 @@ def trade():
     qty = request.args.get("qty")
     price = request.args.get("price")
 
-    query = sellitem.query
+    query = sellitem.objects
 
     # Quantity filter
     if qty == "050":
-        query = query.filter(sellitem.sell_quantity < 50)
+        query = query.filter(sell_quantity__lt=50)
     elif qty == "50100":
-        query = query.filter(sellitem.sell_quantity >= 50)
+        query = query.filter(sell_quantity__gte=50)
     elif qty == "100":
-        query = query.filter(sellitem.sell_quantity >= 100)
+        query = query.filter(sell_quantity__gte=100)
 
     # Date sort
     if date == "NF":
-        query = query.order_by(sellitem.created_at.desc())
+        query = query.order_by("-created_at")
     elif date == "OF":
-        query = query.order_by(sellitem.created_at.asc())
+        query = query.order_by("created_at")
 
     # Price sort
     if price == "l2h":
-        query = query.order_by(sellitem.sell_price.asc())
+        query = query.order_by("sell_price")
     elif price == "h2l":
-        query = query.order_by(sellitem.sell_price.desc())
+        query = query.order_by("-sell_price")
 
     pagination = query.paginate(
         page=page,
-        per_page=per_page,
-        error_out=False
+        per_page=per_page
     )
     for item in pagination.items:
         if item.sell_image:
@@ -445,19 +450,17 @@ def trade():
         pagination=pagination
     )
 
-@app.route('/company/job/delete/<int:job_id>', methods=['POST'])
+@app.route('/company/job/delete/<job_id>', methods=['POST'])
 def delete_job(job_id):
-    job = JobPost.query.get_or_404(job_id)
-    db.session.delete(job)
-    db.session.commit()
+    job = JobPost.objects.get_or_404(id=job_id)
+    job.delete()
     return redirect(url_for('companyprofile'))
 
 
-@app.route('/company/trade/delete/<int:sell_id>', methods=['POST'])
+@app.route('/company/trade/delete/<sell_id>', methods=['POST'])
 def delete_trade(sell_id):
-    item = sellitem.query.get_or_404(sell_id)
-    db.session.delete(item)
-    db.session.commit()
+    item = sellitem.objects.get_or_404(id=sell_id)
+    item.delete()
     return redirect(url_for('companyprofile'))
 
 
@@ -474,7 +477,7 @@ def login_worker():
         flash("All fields are required", "error")
         return redirect(url_for("login"))
 
-    worker = Worker.query.filter_by(email=email).first()
+    worker = Worker.objects(email=email).first()
 
     if not worker or worker.password != password:
         flash("Invalid phone number or password", "error")
@@ -482,7 +485,7 @@ def login_worker():
 
     # ---------- SESSION ----------
     session.clear()
-    session["worker_id"] = worker.id
+    session["worker_id"] = str(worker.id)
     session["user_type"] = "worker"
 
     return redirect(url_for("workerprofile"))
@@ -496,14 +499,14 @@ def login_company():
         flash("All fields are required", "error")
         return redirect(url_for("login"))
 
-    company = Company.query.filter_by(email=email).first()
+    company = Company.objects(email=email).first()
 
     if not company or company.password != password:
         flash("Invalid email or password", "error")
         return redirect(url_for("login"))
 
     session.clear()
-    session["company_id"] = company.id
+    session["company_id"] = str(company.id)
     session["user_type"] = "company"
 
     return redirect(url_for("companyprofile"))
@@ -516,10 +519,10 @@ def signup_worker():
         email=request.form["mail"],
         password=request.form["password"]
     )
-    db.session.add(worker)
-    db.session.commit()
+    worker.save()
+    pass # db.session.commit()
 
-    session["worker_id"] = worker.id
+    session["worker_id"] = str(worker.id)
     session["user_type"] = "worker" 
     return redirect(url_for("workerprofile"))
 
@@ -528,28 +531,33 @@ def workerprofile():
     if session.get("user_type") != "worker":
         return redirect(url_for("login"))
 
-    worker_id = session.get('worker_id')
-    worker = Worker.query.get(session["worker_id"])
+    worker = Worker.objects(id=session["worker_id"]).first()
+    if not worker:
+        return redirect(url_for("login"))
     initial = worker.name[0].upper() if worker.name else "U"
 
-    applications = Application.query \
-        .filter_by(worker_id=worker_id) \
-        .order_by(Application.application_date.desc()) \
-        .all()
+    # MongoEngine has no automatic backrefs — query related collections explicitly
+    experiences   = WorkExperience.objects(worker_id=worker).order_by("-start_date")
+    educations    = Education.objects(worker_id=worker)
+    certifications = Certification.objects(worker_id=worker)
+    applications  = Application.objects(worker_id=worker).order_by("-application_date")
 
     return render_template(
         "workerprofile.html",
         worker=worker,
         initial=initial,
-        applications=applications
+        applications=applications,
+        experiences=experiences,
+        educations=educations,
+        certifications=certifications
     )
 
-@app.route('/worker/application/delete/<int:app_id>', methods=['POST'])
+@app.route('/worker/application/delete/<app_id>', methods=['POST'])
 def delete_worker_application(app_id):
     if session.get("user_type") != "worker":
         abort(403)
 
-    app = Application.query.get_or_404(app_id)
+    app = Application.objects.get_or_404(id=app_id)
 
     if app.worker_id != session.get('worker_id'):
         abort(403)
@@ -559,8 +567,7 @@ def delete_worker_application(app_id):
         flash("You cannot delete a processed application", "warning")
         return redirect(url_for("workerprofile"))
 
-    db.session.delete(app)
-    db.session.commit()
+    app.delete()
     flash("Application deleted", "success")
     return redirect(url_for('workerprofile'))
 
@@ -568,7 +575,7 @@ def delete_worker_application(app_id):
 
 @app.route('/application/edit', methods=['POST'])
 def edit_application():
-    app = Application.query.get_or_404(request.form['application_id'])
+    app = Application.objects.get_or_404(id=request.form['application_id'])
 
     if app.worker_id != session.get('worker_id'):
         abort(403)
@@ -576,7 +583,7 @@ def edit_application():
     app.applicant_skill = request.form['applicant_skill']
     app.applicant_location = request.form['applicant_location']
 
-    db.session.commit()
+    app.save()
     return redirect(url_for('workerprofile'))
 
 
@@ -590,7 +597,7 @@ def update_worker_profile():
     if session.get("user_type") != "worker":
         return jsonify(success=False, message="Unauthorized")
 
-    worker = Worker.query.get(session["worker_id"])
+    worker = Worker.objects(id=session["worker_id"]).first()
     if not worker:
         return jsonify(success=False, message="Worker not found")
 
@@ -603,13 +610,13 @@ def update_worker_profile():
 
     # phone uniqueness
     if phone != worker.phone_no:
-        if Worker.query.filter_by(phone_no=phone).first():
+        if Worker.objects(phone_no=phone).first():
             return jsonify(success=False, message="Phone already in use")
         worker.phone_no = phone
 
     # email uniqueness
     if email and email != worker.email:
-        if Worker.query.filter_by(email=email).first():
+        if Worker.objects(email=email).first():
             return jsonify(success=False, message="Email already in use")
         worker.email = email
 
@@ -626,14 +633,13 @@ def update_worker_profile():
     worker.languages = ",".join(languages) if languages else None
 
 
-    db.session.commit()
-    return jsonify(success=True)
+
 
 
     try:
-        db.session.commit()
+        worker.save()
     except IntegrityError:
-        db.session.rollback()
+        pass # db.session.rollback()
         return jsonify(success=False, message="Database error")
 
     return jsonify(success=True)
@@ -652,9 +658,9 @@ def upload_profile_photo():
     path = os.path.join("static/uploads", filename)
     file.save(path)
 
-    worker = Worker.query.get(worker_id)
+    worker = Worker.objects(id=worker_id).first()
     worker.profile_photo = filename
-    db.session.commit()
+    worker.save()
 
     return redirect(url_for("workerprofile"))
 
@@ -663,7 +669,7 @@ def upload_worker_documents():
     if session.get("user_type") != "worker":
         return redirect(url_for("logintype"))
 
-    worker = Worker.query.get(session.get("worker_id"))
+    worker = Worker.objects(id=session.get("worker_id")).first()
     if not worker:
         return redirect(url_for("logintype"))
 
@@ -696,8 +702,7 @@ def upload_worker_documents():
         worker.kyc_status = "submitted"
         session.pop("kyc_started", None)
 
-
-    db.session.commit()
+    worker.save()
     flash("Document uploaded successfully.", "success")
 
     return redirect(url_for("workerprofile"))
@@ -722,8 +727,12 @@ def add_experience():
         if end_date_raw else None
     )
 
+    worker = Worker.objects(id=session["worker_id"]).first()
+    if not worker:
+        return jsonify(success=False, message="Worker not found")
+
     exp = WorkExperience(
-        worker_id=session["worker_id"],
+        worker_id=worker,
         job_title=request.form["job_title"],
         company_name=request.form["company_name"],
         location=request.form.get("location"),
@@ -731,9 +740,7 @@ def add_experience():
         end_date=end_date,
         description=request.form.get("description")
     )
-
-    db.session.add(exp)
-    db.session.commit()
+    exp.save()
 
     return jsonify(success=True)
 
@@ -758,16 +765,18 @@ def add_certification():
         filename = secure_filename(file.filename)
         file.save(os.path.join("static/uploads", filename))
 
+    worker = Worker.objects(id=worker_id).first()
+    if not worker:
+        return redirect(url_for("login"))
+
     cert = Certification(
-        worker_id=worker_id,
+        worker_id=worker,
         title=title,
         issuer=issuer,
         valid_till=valid_till,
         certificate_file=filename
     )
-
-    db.session.add(cert)
-    db.session.commit()
+    cert.save()
 
     return redirect(url_for("workerprofile"))
 
@@ -780,17 +789,19 @@ def add_education():
     if not worker_id:
         return jsonify({"success": False, "message": "Not logged in"})
 
+    worker = Worker.objects(id=worker_id).first()
+    if not worker:
+        return jsonify({"success": False, "message": "Worker not found"})
+
     edu = Education(
-        worker_id=worker_id,
+        worker_id=worker,
         degree=request.form.get("degree"),
         institution=request.form.get("institution"),
         board_university=request.form.get("board_university"),
         year_of_passing=request.form.get("year_of_passing") or None,
         grade=request.form.get("grade")
     )
-
-    db.session.add(edu)
-    db.session.commit()
+    edu.save()
 
     return jsonify({"success": True})
 
@@ -814,7 +825,7 @@ def signup_company():
         return "All required fields must be filled", 400
 
     # ---------- DUPLICATE EMAIL CHECK ----------
-    existing_company = Company.query.filter_by(email=email).first()
+    existing_company = Company.objects(email=email).first()
     if existing_company:
         return "Company already registered with this email", 400
 
@@ -825,12 +836,12 @@ def signup_company():
         company_name=company_name
     )
 
-    db.session.add(company)
-    db.session.commit()
+    company.save()
+    pass # db.session.commit()
 
     # ---------- SESSION ----------
     session.clear()
-    session["company_id"] = company.id
+    session["company_id"] = str(company.id)
     session["user_type"] = "company"
 
     return redirect(url_for("companyprofile"))
@@ -840,10 +851,12 @@ def companyprofile():
     if session.get("user_type") != "company":
         return redirect(url_for("login"))
 
-    company = Company.query.get(session["company_id"])
-    sell_items = sellitem.query.filter_by(
-    company_id=company.id
-).order_by(sellitem.created_at.desc()).all()
+    company = Company.objects(id=session["company_id"]).first()
+    if not company:
+        return redirect(url_for("login"))
+        
+    sell_items = sellitem.objects(company_id=company).order_by("-created_at")
+    jobs = JobPost.objects(company_id=company).order_by("-created_at")
 
     initial = company.company_name[0].upper() if company.company_name else "U"
 
@@ -851,7 +864,8 @@ def companyprofile():
         "companyprofile.html",
         company=company,
         initial=initial,
-        sell_items=sell_items
+        sell_items=sell_items,
+        jobs=jobs
     )
 
 @app.route("/company/upload-profile-photo", methods=["POST"])
@@ -868,9 +882,9 @@ def upload_company_photo():
     path = os.path.join("static/uploads", filename)
     file.save(path)
 
-    company = Company.query.get(company_id)
+    company = Company.objects(id=company_id).first()
     company.profile_photo = filename
-    db.session.commit()
+    pass # db.session.commit()
 
     return redirect(url_for("companyprofile"))
 
@@ -880,7 +894,7 @@ def update_company_profile():
     if session.get("user_type") != "company":
         return jsonify(success=False, message="Unauthorized")
 
-    company = Company.query.get(session["company_id"])
+    company = Company.objects(id=session["company_id"]).first()
     if not company:
         return jsonify(success=False, message="Company not found")
 
@@ -890,7 +904,7 @@ def update_company_profile():
     company.founded_year = request.form.get("founded_year") or None
     company.gst_number = request.form.get("gst_number") or None
 
-    db.session.commit()
+    company.save()
     return jsonify(success=True)
 
 
@@ -899,7 +913,7 @@ def update_company_contact():
     if session.get("user_type") != "company":
         return jsonify(success=False, message="Unauthorized")
 
-    company = Company.query.get(session["company_id"])
+    company = Company.objects(id=session["company_id"]).first()
     if not company:
         return jsonify(success=False, message="Company not found")
 
@@ -909,7 +923,7 @@ def update_company_contact():
     company.contact_person = request.form.get("contact_person") or None
     company.contact_designation = request.form.get("contact_designation") or None
 
-    db.session.commit()
+    company.save()
     return jsonify(success=True)
 
 # ========================= JOB POST ==========================
@@ -930,18 +944,13 @@ def create_or_edit_job():
     if shift == "Other":
         shift = request.form.get("shift_other")
 
-    # -------- Convert TIME --------
-    job_start_time = datetime.strptime(
-        request.form.get("job_start_time"), "%H:%M"
-    ).time()
-
-    job_end_time = datetime.strptime(
-        request.form.get("job_end_time"), "%H:%M"
-    ).time()
+    # -------- Read Time strings --------
+    job_start_time = request.form.get("job_start_time")
+    job_end_time = request.form.get("job_end_time")
 
     if job_id:
         # ===== EDIT JOB =====
-        job = JobPost.query.get(job_id)
+        job = JobPost.objects(id=job_id).first()
 
         job.job_title = request.form.get("job_title")
         job.job_type = job_type
@@ -954,6 +963,7 @@ def create_or_edit_job():
         job.salary = request.form.get("salary")
         job.description = request.form.get("description")
         job.job_contact = request.form.get("job_contact")
+        job.save()
 
     else:
         # ===== CREATE JOB =====
@@ -972,9 +982,9 @@ def create_or_edit_job():
             job_contact=request.form.get("job_contact"),
         )
 
-        db.session.add(job)
+        job.save()
 
-    db.session.commit()
+    pass # db.session.commit()
     return redirect(url_for("companyprofile"))
 @app.route("/trade/apply", methods=["POST"])
 def apply_trade():
@@ -987,7 +997,7 @@ def apply_trade():
     buyer_id = session.get("worker_id") if user_type == "worker" else session.get("company_id")
 
     sell_id = int(request.form.get("sell_id"))
-    sell = sellitem.query.get_or_404(sell_id)
+    sell = sellitem.objects.get_or_404(id=sell_id)
 
     if user_type == "company" and sell.company_id == buyer_id:
         flash("You cannot apply to your own product", "danger")
@@ -1001,7 +1011,7 @@ def apply_trade():
         flash("Quantity is required", "danger")
         return redirect(request.referrer)
 
-    existing = TradeRequest.query.filter_by(
+    existing = TradeRequest.objects(
         sell_id=sell_id,
         buyer_id=buyer_id,
         buyer_type=user_type,
@@ -1021,8 +1031,8 @@ def apply_trade():
         message=message
     )
 
-    db.session.add(trade_request)
-    db.session.commit()
+    trade_request.save()
+    pass # db.session.commit()
 
     flash("Trade request sent successfully!", "success")
     return redirect(request.referrer)
@@ -1030,18 +1040,25 @@ def apply_trade():
 
 @app.route("/apply", methods=["POST"])
 def applyjob():
-    if session.get("user_type") != "worker":
+    user_type = session.get("user_type")
+    job_id = request.form.get("job_id")
+    
+    if user_type == "company":
+        flash("Companies cannot apply for jobs.", "danger")
+        return redirect(url_for("jobvisit", job_id=job_id))
+
+    if user_type != "worker":
         return redirect(url_for("login"))
 
     worker_id = session.get("worker_id")
-    worker = Worker.query.get_or_404(worker_id)
+    worker = Worker.objects.get_or_404(id=worker_id)
 
     job_id = request.form.get("job_id")
     if not job_id:
         abort(400, "Job ID missing")
 
     # Prevent duplicate application
-    existing = Application.query.filter_by(
+    existing = Application.objects(
         job_id=job_id,
         worker_id=worker_id
     ).first()
@@ -1065,8 +1082,8 @@ def applyjob():
         resume=worker.resume
     )
 
-    db.session.add(application)
-    db.session.commit()
+    application.save()
+    pass # db.session.commit()
 
     flash("Application submitted successfully!", "success")
     return redirect(url_for("jobvisit", job_id=job_id))
@@ -1129,7 +1146,7 @@ def add_selling_item():
         if sell_id:
         # ===== EDIT JOB =====
             
-            sell = sellitem.query.get(sell_id)
+            sell = sellitem.objects(id=sell_id).first()
 
             # 🔐 ownership check (VERY IMPORTANT)
             if sell.company_id != session["company_id"]:
@@ -1141,6 +1158,7 @@ def add_selling_item():
             # sell.sell_location = request.form.get("sell_location") or sell_location
             sell.sell_price = request.form.get("sell_price") or sell_price
             sell.sell_description = request.form.get("sell_description") or sell_description
+            sell.save()
 
         else:
             # ---------- CREATE DB ENTRY ----------
@@ -1155,8 +1173,8 @@ def add_selling_item():
                 created_at=datetime.utcnow()
             )
 
-            db.session.add(sell_item)
-        db.session.commit()
+            sell_item.save()
+        pass # db.session.commit()
 
     
     return redirect(url_for("companyprofile"))
@@ -1343,7 +1361,7 @@ def logout():
 #         return redirect(url_for("dashboard"))
 
 #     # Fetch all jobs from database
-#     jobs = JobPOST.query.all()
+#     jobs = JobPOST.objects.all()
 #     return render_template("job-portal.html", jobs=jobs)
 
 # # ===================== BUSINESS ROUTES =====================
@@ -1352,14 +1370,14 @@ def logout():
 #     if session.get("user_type") != "company":
 #         return redirect(url_for("login"))
 
-#     company = Company.query.get(session["company_id"])
+#     company = Company.objects(id=session["company_id"]).first()
 
-#     jobs = JobPOST.query.filter_by(company_id=company.id).all()
-#     sell_items = sellitem.query.filter_by(
+#     jobs = JobPOST.objects(company_id=company.id).all()
+#     sell_items = sellitem.objects(
 #         posted_by=company.email
 #     ).order_by(sellitem.sell_date.desc()).all()
 
-#     buy_items = buyitem.query.filter_by(
+#     buy_items = buyitem.objects(
 #         posted_by=company.email
 #     ).order_by(buyitem.buy_date.desc()).all()
 
@@ -1381,7 +1399,7 @@ def logout():
 #     if session.get("user_type") != "company":
 #         return jsonify(success=False, message="Not logged in")
 
-#     company = Company.query.get(session["company_id"])
+#     company = Company.objects(id=session["company_id"]).first()
 #     if not company:
 #         return jsonify(success=False, message="Company not found")
 
@@ -1393,7 +1411,7 @@ def logout():
 #     company.company_address = data.get("company_address", company.company_address)
 #     company.company_location = data.get("company_location", company.company_location)
 
-#     db.session.commit()
+#     pass # db.session.commit()
 
 #     return jsonify(
 #         success=True,
@@ -1424,8 +1442,8 @@ def logout():
 #             job_description=request.form.get("job_description"),
 #         )
 
-#         db.session.add(job)
-#         db.session.commit()
+#         job.save()
+#         pass # db.session.commit()
 #         return redirect(url_for("companyprofile"))
 
 #     return render_template("post-job.html")
@@ -1441,16 +1459,16 @@ def logout():
 #     company_id = session["company_id"]
 
 #     # All jobs posted by this company
-#     business_jobs = JobPOST.query.filter_by(company_id=company_id).all()
+#     business_jobs = JobPOST.objects(company_id=company_id).all()
 
 #     if job_id:
-#         job = JobPOST.query.get(job_id)
+#         job = JobPOST.objects(id=job_id).first()
 
 #         # ✅ FIX: check ownership using company_id
 #         if not job or job.company_id != company_id:
 #             return "Job not found or unauthorized", 404
 
-#         applications = Application.query.filter_by(job_id=job_id).order_by(
+#         applications = Application.objects(job_id=job_id).order_by(
 #             Application.application_date.desc()
 #         ).all()
 
@@ -1464,9 +1482,9 @@ def logout():
 #     # ---------- SHOW ALL APPLICATIONS ----------
 #     if business_jobs:
 #         job_ids = [job.job_id for job in business_jobs]
-#         applications = Application.query.filter(
+#         applications = Application.objects.filter(
 #             Application.job_id.in_(job_ids)
-#         ).order_by(Application.application_date.desc()).all()
+#         ).order_by("-application_date").all()
 #     else:
 #         applications = []
 
@@ -1489,12 +1507,12 @@ def logout():
 #     if status not in ["selected", "rejected"]:
 #         return jsonify(success=False, message="Invalid status")
 
-#     application = Application.query.get(app_id)
+#     application = Application.objects(id=app_id).first()
 #     if not application:
 #         return jsonify(success=False, message="Application not found")
 
 #     application.applicant_status = status
-#     db.session.commit()
+#     pass # db.session.commit()
 
 #     return jsonify(success=True)
 
@@ -1504,15 +1522,15 @@ def logout():
 #     if session.get("user_type") != "worker":
 #         return redirect(url_for("dashboard"))
 
-#     application = Application.query.get_or_404(app_id)
+#     application = Application.objects.get_or_404(id=app_id)
 
 
 #     # Only allow cancel if pending
 #     if application.applicant_status != "pending":
 #         return "Cannot cancel this application", 400
 
-#     db.session.delete(application)
-#     db.session.commit()
+#     application.delete()
+#     pass # db.session.commit()
 
 #     return redirect(url_for("workerprofile"))
 
@@ -1572,11 +1590,11 @@ def logout():
 #             sell_description=sell_description,
 #             sell_image=sell_image,
 #             sell_status="available",
-#             posted_by=Company.query.get(session["company_id"]).email
+#             posted_by=Company.objects(id=session["company_id"]).first().email
 #         )
 
-#         db.session.add(sell_item)
-#         db.session.commit()
+#         sell_item.save()
+#         pass # db.session.commit()
 
 #         return redirect(url_for("companyprofile"))
 
@@ -1589,12 +1607,12 @@ def logout():
 #         return redirect(url_for("dashboard"))
 
 #     # Fetch all available sell items
-#     sell_items = sellitem.query.filter_by(sell_status="available").order_by(
+#     sell_items = sellitem.objects(sell_status="available").order_by(
 #         sellitem.sell_date.desc()
 #     ).all()
 
 #     # Fetch all open buy requirements
-#     buy_items = buyitem.query.filter_by(buy_status="open").order_by(
+#     buy_items = buyitem.objects(buy_status="open").order_by(
 #         buyitem.buy_date.desc()
 #     ).all()
 
@@ -1651,8 +1669,8 @@ def logout():
 #             posted_by=session.get("user", "unknown")
 #         )
 
-#         db.session.add(buy_item)
-#         db.session.commit()
+#         buy_item.save()
+#         pass # db.session.commit()
 
 #         # Redirect to B2B home with success
 #         return redirect(url_for("b2bhome"))
@@ -1670,7 +1688,7 @@ def logout():
 # ===================== DATABASE INITIALIZATION =====================
 # Create all database tables if they don't exist
 with app.app_context():
-    db.create_all()
+    # db.create_all()
     print("Database tables created/verified successfully!")
 
 

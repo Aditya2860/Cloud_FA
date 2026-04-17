@@ -23,8 +23,7 @@
 
   <nav class="nav-links">
     <a href="{{ url_for('home') }}"> <i class="fa-solid fa-house"></i> Home</a>
-    <a href="{{url_for('industrymap') }}">  <i class="fa-solid fa-location-dot"></i> Industrial Map</a>
-    <a href="{{url_for('jobportal')}}"> <i class="fa-solid fa-briefcase"></i> Job Portal</a>
+        <a href="{{url_for('jobportal')}}"> <i class="fa-solid fa-briefcase"></i> Job Portal</a>
     <a href="{{url_for('trade') }}"> <i class="fa-solid fa-box"></i> B2B Trade</a>
   </nav>
 
@@ -360,7 +359,7 @@
                     Work Experience
                     <button class="btn-add-exp" onclick="openExpModal()">+ Add Work Experience</button>
                   </h3>                          
-                    {% for exp in worker.experiences %}
+                    {% for exp in experiences %}
                     <div class="experience-item">
                       <div class="exp-header">
                         <h4>{{ exp.job_title }}</h4>
@@ -391,7 +390,7 @@
                       Education
                       <button class="btn-add-exp" onclick="openEduModal()">+ Add Education</button>
                     </h3>
-                        {% for edu in worker.educations %}
+                        {% for edu in educations %}
                         <div class="education-item">
                           <div class="edu-header">
                             <h4>{{ edu.degree }}</h4>
@@ -425,7 +424,7 @@
                   </h3>
                 
                   <!-- LIST -->
-                  {% for cert in worker.certifications %}
+                  {% for cert in certifications %}
                     <div class="cert-item">
                       <div>
                         <h4 class="word-wrap-fix">{{ cert.title }}</h4>
@@ -677,8 +676,7 @@
           <h4>Quick Links</h4>
           <a href="home.html">Home</a>
           <a href="job-portal.html">Find Jobs</a>
-          <a href="industry-map.html">Industry Map</a>
-          <a href="b2btrade.html">B2B Trade</a>
+                    <a href="b2btrade.html">B2B Trade</a>
       </div>
       <div class="footer-section">
           <h4>Support</h4>

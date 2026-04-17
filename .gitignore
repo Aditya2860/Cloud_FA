@@ -42,4 +42,12 @@ instance/
 .DS_Store
 Thumbs.db
 
+# Local debug/output files and uploads
+commit_diff.txt
+git_show.txt
+push_error.txt
+push_error_utf8.txt
+replacements.txt
+static/uploads/
+
 
